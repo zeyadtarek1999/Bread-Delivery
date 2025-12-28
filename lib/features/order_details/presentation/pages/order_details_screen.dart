@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:bakeDelivary/core/utils/app_colors.dart';
 import 'package:bakeDelivary/features/cart/presentation/manager/cart_cubit.dart';
 import 'package:bakeDelivary/features/order_details/presentation/manager/order_details_cubit.dart';
+import 'package:bakeDelivary/features/home/presentation/manager/home_cubit.dart';
 import 'package:bakeDelivary/injection_container.dart';
 import 'package:bakeDelivary/shared_widgets/custom_app_bar/custom_app_bar.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -34,38 +35,57 @@ class OrderDetailsScreen extends StatelessWidget {
       ),
       body: orderDetails == null
           ? Center(child: CircularProgressIndicator(color: AppColors.mainColor))
-          : SingleChildScrollView(
-        padding: EdgeInsets.all(16.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            OrderTrackingDetails(orderId: orderDetails.id.toString()),
-            SizedBox(height: 16.h),
-            Divider(
-              color: AppColors.stroke,
-              thickness: 0.5,
-            ),
-            SizedBox(height: 16.h),
-            AddressAndDeliveryDetails(
-              lat: double.parse(orderDetails.address.lat),
-              lng: double.parse(orderDetails.address.long),
-              address: fullAddress,
-              phoneNumber: orderDetails.client.phone,
-              orderId: orderDetails.id,
-              deliveryDetails: '',
-            ),
+          : BlocBuilder<HomeCubit, HomeState>(
+              builder: (context, state) {
+                // Try to find the order in HomeCubit's orders list to get delivery info
+                String? deliveryPersonName;
+                
+                if (state is HomeOrdersLoaded) {
+                  final orders = state.orders;
+                  try {
+                    final foundOrder = orders.firstWhere(
+                      (order) => order.id == orderDetails.id,
+                    );
+                    deliveryPersonName = foundOrder.delivery?.user?.name;
+                  } catch (e) {
+                    // Order not found in the list, deliveryPersonName stays null
+                  }
+                }
 
-            SizedBox(height: 16.h),
-            // OrdersPlacedSection(orderDetails: orderDetails),
-            SizedBox(height: 20.h),
-            OrderDetailsSummary(
-              productCost: orderDetails.subtotal,
-              deliveryCost: orderDetails.shipping,
+                return SingleChildScrollView(
+                  padding: EdgeInsets.all(16.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      OrderTrackingDetails(orderId: orderDetails.id.toString()),
+                      SizedBox(height: 16.h),
+                      Divider(
+                        color: AppColors.stroke,
+                        thickness: 0.5,
+                      ),
+                      SizedBox(height: 16.h),
+                      AddressAndDeliveryDetails(
+                        lat: double.parse(orderDetails.address.lat),
+                        lng: double.parse(orderDetails.address.long),
+                        address: fullAddress,
+                        phoneNumber: orderDetails.client.phone,
+                        orderId: orderDetails.id,
+                        deliveryDetails: deliveryPersonName ?? '',
+                      ),
+
+                      SizedBox(height: 16.h),
+                      // OrdersPlacedSection(orderDetails: orderDetails),
+                      SizedBox(height: 20.h),
+                      OrderDetailsSummary(
+                        productCost: orderDetails.subtotal,
+                        deliveryCost: orderDetails.shipping,
+                      ),
+                      SizedBox(height: 25.h),
+                    ],
+                  ),
+                );
+              },
             ),
-            SizedBox(height: 25.h),
-          ],
-        ),
-      ),
     );
   }
 }

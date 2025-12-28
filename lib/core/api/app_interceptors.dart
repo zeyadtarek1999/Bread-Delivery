@@ -9,16 +9,25 @@ import 'package:easy_localization/easy_localization.dart';
 class AppInterceptors extends Interceptor {
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+    // Always set language header regardless of network status
+    try {
+      final locale = navigatorKey.currentContext?.locale;
+      final languageCode = locale?.languageCode ?? 'en';
+      options.headers['Content-Language'] = languageCode;
+      options.headers['Accept-Language'] = languageCode;
+    } catch (e) {
+      // Fallback if context is not available
+      options.headers['Content-Language'] = 'en';
+      options.headers['Accept-Language'] = 'en';
+    }
+
     if (await getIt<NetworkInfo>().isConnected) {
       String? token = getIt<CacheHelper>().getData(key: AppLocalCacheKey.token);
       if (token != null) {
         options.headers['Authorization'] = 'Bearer $token';
       }
-      options.headers['Content-Language'] = navigatorKey.currentContext!.locale.languageCode;
-
-      super.onRequest(options, handler);
-    } else {
-      handler.next(options);
     }
+    
+    handler.next(options);
   }
 }

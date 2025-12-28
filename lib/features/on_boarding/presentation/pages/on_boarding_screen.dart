@@ -41,22 +41,39 @@ class _OnBoardingScreenState extends State<OnBoardingScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  'فريش بايت',
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                        color: AppColors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 56.sp,
-                      ),
-                ),
+
                 SizedBox(height: 10.h),
-                Text(
-                  'Fresh Bite',
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                        color: AppColors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 56.sp,
+                Builder(
+                  builder: (context) {
+                    // Get screen width in logical pixels
+                    final screenWidth = MediaQuery.of(context).size.width;
+                    
+                    // Calculate font size as percentage of screen width
+                    // Formula: font size = screen width * scaling factor
+                    // For "Bread Delivery", use ~8-10% of screen width
+                    // Convert to logical pixels and clamp between reasonable values
+                    final baseFontSize = screenWidth * 0.085; // 8.5% of screen width
+                    final calculatedFontSize = baseFontSize.clamp(28.0, 52.0);
+                    
+                    return Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20.w),
+                          child: Text(
+                            'Bread Delivery',
+                            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                                  color: AppColors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: calculatedFontSize,
+                                ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                          ),
+                        ),
                       ),
+                    );
+                  },
                 ),
                 Spacer(),
 

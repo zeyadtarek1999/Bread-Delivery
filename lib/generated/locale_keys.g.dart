@@ -181,5 +181,16 @@ abstract class  LocaleKeys {
   static const delivery_in_progress_message = 'delivery_in_progress_message';
   static const order_delivered_message = 'order_delivered_message';
   static const order_processing_message = 'order_processing_message';
+  static const cancel = 'cancel';
+  static const continue_delivery = 'continue_delivery';
+  static const locationPermissionTip = 'locationPermissionTip';
+  static const not_assigned_yet = 'not_assigned_yet';
+  static const order_assigned_to_another_delivery = 'order_assigned_to_another_delivery';
+  static const retry = 'retry';
+  static const loading = 'loading';
+  static const deliveryLocationNotFound = 'deliveryLocationNotFound';
+  static const deliveryLocationNotFoundMessage = 'deliveryLocationNotFoundMessage';
+  static const deliveryTrackingUnavailable = 'deliveryTrackingUnavailable';
+  static const deliveryTrackingUnavailableMessage = 'deliveryTrackingUnavailableMessage';
 
 }

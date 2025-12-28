@@ -14,6 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:bakeDelivary/generated/locale_keys.g.dart';
+import 'package:bakeDelivary/config/routes/app_routes.dart';
 
 import '../../../../core/app_constants/local_cache_keys.dart';
 import '../../../../core/helpers/shared_prefrences.dart';
@@ -41,13 +42,22 @@ class MyOrderDetailsDeliveryScreen extends StatelessWidget {
     return WillPopScope(
       onWillPop: () async {
         final homeCubit = getIt<HomeCubit>();
-        homeCubit.fetchOrdersAccordingToRole();
+        // homeCubit.fetchOrdersAccordingToRole();
         homeCubit.checkRoleAndNavigate(context);
 
         // Load profile
         getIt<ProfileCubit>().loadProfile();
+        
+        // Navigate to My Orders tab in navigation bar (index 1)
+        getIt<HomeLayoutCubit>().changeTab(0);
+        
+        // Pop back to HomeLayout level
+        Navigator.popUntil(context, (route) => 
+          route.settings.name == AppRoutes.homeLayout || 
+          route.isFirst
+        );
 
-          return true;
+        return false;
       },
 
       child: Scaffold(
@@ -55,12 +65,20 @@ class MyOrderDetailsDeliveryScreen extends StatelessWidget {
           title: LocaleKeys.orderDetailsTitle.tr(),
           onBackPressed: () {
             final homeCubit = getIt<HomeCubit>();
-            homeCubit.fetchOrdersAccordingToRole();
+            // homeCubit.fetchOrdersAccordingToRole();
             homeCubit.checkRoleAndNavigate(context);
 
             // Load profile
             getIt<ProfileCubit>().loadProfile();
-Navigator.pop(context);
+            
+            // Navigate to My Orders tab in navigation bar (index 1)
+            getIt<HomeLayoutCubit>().changeTab(0);
+            
+            // Pop back to HomeLayout level
+            Navigator.popUntil(context, (route) => 
+              route.settings.name == AppRoutes.homeLayout || 
+              route.isFirst
+            );
           },
         ),
         body: SingleChildScrollView(
@@ -71,7 +89,7 @@ Navigator.pop(context);
               OrderDetailsWidget(
                 latitude: latitude,
                 longitude: longitude,
-                deliveryDetails: context.read<ProfileCubit>().profileData?.name ?? '',
+                deliveryDetails: orderDetails.delivery?.user?.name ?? '',
                 customerName: orderDetails.client?.name ?? '',
                 phoneNumber: orderDetails.client?.phone ?? '',
                 address: fullAddress,
@@ -186,33 +204,76 @@ Navigator.pop(context);
                             ),
                           ) : SizedBox(),
                           SizedBox(height: 25.h),
-                          Center(
-                            child: CustomElevatedButtonWidget(
-                              btnWidth: 200.w,
-                              btnHeight: 50.h,
-                              text: LocaleKeys.open_map.tr(),
-                              onPressed: () {
-                                final latitude = double.tryParse(orderDetails.address?.lat ?? '') ?? 0.0;
-                                final longitude = double.tryParse(orderDetails.address?.long ?? '') ?? 0.0;
-
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => ManagerTrackDeliveryScreen(order: orderDetails),
+                          Builder(
+                            builder: (context) {
+                              final currentUserId = getIt<CacheHelper>().getData(key: AppLocalCacheKey.userId) as int?;
+                              final assignedDeliveryId = orderDetails.delivery?.user?.id;
+                              
+                              // Check if current user is a delivery person trying to access order assigned to another
+                              final isDeliveryTryingToAccessOtherOrder = cachedRole == 'delivery' &&
+                                                                          assignedDeliveryId != null &&
+                                                                          currentUserId != null &&
+                                                                          assignedDeliveryId != currentUserId;
+                              
+                              if (isDeliveryTryingToAccessOtherOrder) {
+                                return Container(
+                                  width: double.infinity,
+                                  padding: EdgeInsets.all(16),
+                                  margin: EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: Colors.red.shade200),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(Icons.error_outline, color: Colors.red, size: 28),
+                                      SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          LocaleKeys.order_assigned_to_another_delivery.tr(),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            color: Colors.red.shade800,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14.sp,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 );
-                              },
-                              textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: AppColors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 16.sp,
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).primaryColor,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(30),
+                              }
+                              
+                              return Center(
+                                child: CustomElevatedButtonWidget(
+                                  btnWidth: 200.w,
+                                  btnHeight: 50.h,
+                                  text: LocaleKeys.open_map.tr(),
+                                  onPressed: () {
+                                    final latitude = double.tryParse(orderDetails.address?.lat ?? '') ?? 0.0;
+                                    final longitude = double.tryParse(orderDetails.address?.long ?? '') ?? 0.0;
+
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => ManagerTrackDeliveryScreen(order: orderDetails),
+                                      ),
+                                    );
+                                  },
+                                  textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: AppColors.white,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 16.sp,
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Theme.of(context).primaryColor,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(30),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                           ),
                         ],
                       );

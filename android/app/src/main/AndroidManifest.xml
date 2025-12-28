@@ -1,30 +1,48 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Permissions -->
+
+    <!-- INTERNET is required for network & Google Maps -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <!-- Location (foreground) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/> <!-- For Android 13+ -->
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/> <!-- For Android 13+ -->
-    <uses-permission android:name="android.permission.CALL_PHONE"/>
+
+    <!-- Background location (ONLY if you really need continuous bg tracking).
+         Remove if not absolutely necessary; Play review is strict. -->
+    <!-- <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" /> -->
+
+    <!-- Phone call (only if you actually dial from app) -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
 
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Storage:
+         - READ/WRITE_EXTERNAL_STORAGE are deprecated on Android 11+ →
+           don’t request them.
+         - On Android 13+ use READ_MEDIA_* if you must read media from shared storage. -->
+    <!-- <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" /> -->
+    <!-- <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" /> -->
+
+    <!-- Notifications (Android 13+) if you use them -->
+    <!-- <uses-permission android:name="android.permission.POST_NOTIFICATIONS" /> -->
+
+    <!-- Foreground service only if you run an actual fg service (e.g. live tracking) -->
+    <!-- <uses-permission android:name="android.permission.FOREGROUND_SERVICE" /> -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <uses-permission android:name="android.permission.ACCESS_SUPERUSER" />
 
+    <!-- REMOVE these — they’re unnecessary / risky / Play Console issues:
+         READ/WRITE_CONTACTS, MANAGE_EXTERNAL_STORAGE, ACCESS_SUPERUSER -->
+    <!-- <uses-permission android:name="android.permission.READ_CONTACTS" /> -->
+    <!-- <uses-permission android:name="android.permission.WRITE_CONTACTS" /> -->
+    <!-- <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" /> -->
+    <!-- <uses-permission android:name="android.permission.ACCESS_SUPERUSER" /> -->
 
 
     <application
-        android:label="bakeDelivary"
+        android:label="Bread Delivery"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

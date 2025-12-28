@@ -21,6 +21,7 @@ import 'package:bakeDelivary/features/on_boarding/domain/entities/setting_entity
 import 'package:bakeDelivary/injection_container.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:meta/meta.dart';
 
 import '../../../../core/app_constants/local_cache_keys.dart';
@@ -341,7 +342,18 @@ class HomeCubit extends Cubit<HomeState> {
     emit(HomeLoading());
 
     try {
+      // —— Debug: print full order snapshot BEFORE we do anything
+      _debugPrintOrder(order, tag: 'BEFORE_SHIP');
+
+       final ready = await ensureLocationReady(context);
+      if (!ready) {
+        emit(HomeError('Location not granted/enabled'));
+        return;
+      }
+
+      // 2) Update on server
       await updateOrderStatusUseCase.execute(orderId);
+
 
       Fluttertoast.showToast(
         msg: LocaleKeys.orderStartedShipping.tr(),
@@ -351,18 +363,16 @@ class HomeCubit extends Cubit<HomeState> {
         textColor: Colors.white,
         fontSize: 14.0,
       );
-print('orderId: $orderId, orderLatitude: $orderLatitude, orderLongitude: $orderLongitude');
+
       Navigator.of(context).push(
+
         MaterialPageRoute(
-          builder: (_) => DeliveryTrackScreen(
-         order: order,
-          ),
+          builder: (_) => DeliveryTrackScreen(order: order ,showBanner: false,),
         ),
       );
 
       emit(OrderStatusUpdated());
     } catch (e) {
-
       Fluttertoast.showToast(
         msg: e.toString(),
         toastLength: Toast.LENGTH_SHORT,
@@ -373,9 +383,241 @@ print('orderId: $orderId, orderLatitude: $orderLatitude, orderLongitude: $orderL
       );
       emit(HomeError('$e'));
       fetchOrdersAccordingToRole(myOrdersOnly: true);
-
     }
   }
+
+  /// Pretty printer for OrderDetailsEntity (focus on delivery, but shows key bits)
+  void _debugPrintOrder(OrderDetailsEntity o, {String tag = 'ORDER'}) {
+    final client = o.client;
+    final addr = o.address;
+    final del = o.delivery;
+    final delUser = del?.user;
+    final delBranch = del?.branch;
+
+    final buf = StringBuffer()
+      ..writeln('[$tag] ─────────────────────────────────────────')
+      ..writeln('id=${o.id}  status=${o.status}  createdAt=${o.createdAt}')
+      ..writeln('subtotal=${o.subtotal}  shipping=${o.shipping}  total=${o.total}')
+      ..writeln('time=${o.time}  shippedAt=${o.shippedAt}  completedAt=${o.completedAt}')
+      ..writeln('— CLIENT —')
+      ..writeln('  id=${client?.id}  name=${client?.name}  phone=${client?.phone}  email=${client?.email}')
+      ..writeln('— ADDRESS —')
+      ..writeln('  full=${addr?.fullAddress}')
+      ..writeln('  building=${addr?.buildingNumber}  floor=${addr?.floor}  apt=${addr?.apartmentNumber}')
+      ..writeln('  lat=${addr?.lat}  long=${addr?.long}')
+      ..writeln('  streetId=${addr?.street?.id}  streetName=${addr?.street?.name}')
+      ..writeln('  area=${addr?.street?.area?.name}  city=${addr?.street?.area?.city?.name}')
+      ..writeln('— DELIVERY —')
+      ..writeln('  deliveryId=${del?.id}')
+      ..writeln('  user: id=${delUser?.id}  name=${delUser?.name}  phone=${delUser?.phone}  email=${delUser?.email}')
+      ..writeln('  branch: id=${delBranch?.id}  name=${delBranch?.name}')
+      ..writeln('— PRODUCTS (${o.products?.length ?? 0}) —');
+
+    final products = o.products ?? const <AllProductEntity>[];
+    for (var i = 0; i < products.length; i++) {
+      final p = products[i];
+      buf.writeln(
+          '  #$i id=${p.id} name=${p.name} qty=${p.quantity} price=${p.price} total=${p.total}');
+    }
+
+    buf.writeln('[$tag] ─────────────────────────────────────────');
+    log(buf.toString());
+  }
+
+  Future<bool> ensureLocationReady(BuildContext context) async {
+    // A) Services ON?
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      final enable = await _askEnableLocationServices(context);
+      if (enable != true) return false;
+
+      await Geolocator.openLocationSettings();
+      await Future.delayed(const Duration(milliseconds: 800));
+
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _toast(context, LocaleKeys.locationServiceDisabled.tr());
+        return false;
+      }
+    }
+
+    // B) Permission OK?
+    LocationPermission perm = await Geolocator.checkPermission();
+
+    if (perm == LocationPermission.denied) {
+      perm = await Geolocator.requestPermission();
+    }
+
+    if (perm == LocationPermission.denied) {
+      _toast(context, LocaleKeys.locationPermissionDenied.tr());
+      return false;
+    }
+
+    if (perm == LocationPermission.deniedForever) {
+      final open = await _askOpenAppSettings(context);
+      if (open != true) return false;
+
+      await Geolocator.openAppSettings();
+      await Future.delayed(const Duration(milliseconds: 800));
+
+      perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.deniedForever || perm == LocationPermission.denied) {
+        _toast(context, LocaleKeys.locationPermissionPermanentlyDenied.tr());
+        return false;
+      }
+    }
+
+    return true;
+  }
+  Future<bool?> _askEnableLocationServices(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        backgroundColor: cs.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Container(
+              width: 36, height: 36,
+              decoration: BoxDecoration(color: AppColors.mainColor.withOpacity(0.12), shape: BoxShape.circle),
+              child: Icon(Icons.location_disabled_rounded, color: AppColors.mainColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(LocaleKeys.error.tr(), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+          ],
+        ),
+        content: Text(
+          LocaleKeys.locationServiceDisabled.tr(),
+          style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+        ),
+           actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 48, // same height for both
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        side: BorderSide(color: Theme.of(context).primaryColor, width: 1.5),
+                        foregroundColor: Theme.of(context).primaryColor,
+                        backgroundColor: Colors.transparent,
+                      ),
+                      onPressed: () => Navigator.pop(context, false),
+                      child: Text(LocaleKeys.cancel.tr()),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12), // space between buttons
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        backgroundColor: Theme.of(context).primaryColor,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(context, true),
+                      child: Text(LocaleKeys.ok.tr()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+
+
+      ),
+    );
+  }
+
+  Future<bool?> _askOpenAppSettings(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        backgroundColor: cs.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Container(
+              width: 36, height: 36,
+              decoration: BoxDecoration(color: cs.primary.withOpacity(0.12), shape: BoxShape.circle),
+              child: Icon(Icons.lock_outline, color: cs.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(LocaleKeys.error.tr(), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              LocaleKeys.locationPermissionPermanentlyDenied.tr(),
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cs.secondaryContainer.withOpacity(0.45),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 18, color: cs.onSecondaryContainer),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      LocaleKeys.locationPermissionTip.tr(),
+                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSecondaryContainer),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(LocaleKeys.cancel.tr()),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              await Geolocator.openAppSettings();
+              if (context.mounted) Navigator.pop(context, true);
+            },
+            child: Text(LocaleKeys.ok.tr()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _toast(BuildContext context, String msg) {
+    Fluttertoast.showToast(
+      msg: msg,
+      toastLength: Toast.LENGTH_SHORT,
+      gravity: ToastGravity.BOTTOM,
+      backgroundColor: Colors.red,
+      textColor: Colors.white,
+      fontSize: 14.0,
+    );
+  }
+
   List<BranchOwnerEntity> ownerBranches = [];
 
   Future<void> fetchOwnerBranches() async {
@@ -397,9 +639,15 @@ print('orderId: $orderId, orderLatitude: $orderLatitude, orderLongitude: $orderL
     selectedBranch = branch;
     emit(HomeLoading());
     try {
+      // Fetch processing orders for home screen
       processingOrders = await fetchOwnerOrdersUseCase(
         branchId: branch.id,
         status: ['processing', 'shipped'],
+      );
+      // Also fetch completed orders for my orders screen
+      ownerOrders = await fetchOwnerOrdersUseCase(
+        branchId: branch.id,
+        status: ['completed'],
       );
       emit(HomeLoaded([]));
       emit(HomeOrdersLoaded(processingOrders));
@@ -432,17 +680,26 @@ print('orderId: $orderId, orderLatitude: $orderLatitude, orderLongitude: $orderL
       final statuses = myOrdersOnly ? ['completed'] : ['processing', 'shipped'];
 
       if (role == 'owner') {
-        final branches = await fetchOwnerBranchesUseCase();
-        if (branches.isNotEmpty) {
-          final branchId = branches.first.id;
+        // Use selectedBranch if available, otherwise fetch branches and use first
+        if (selectedBranch != null) {
           final orders = await fetchOwnerOrdersUseCase(
-            branchId: branchId,
+            branchId: selectedBranch!.id,
             status: statuses,
           );
           ownerOrders = orders;
         } else {
-          emit(HomeError('No branches found for owner.'));
-          return;
+          final branches = await fetchOwnerBranchesUseCase();
+          if (branches.isNotEmpty) {
+            final branchId = branches.first.id;
+            final orders = await fetchOwnerOrdersUseCase(
+              branchId: branchId,
+              status: statuses,
+            );
+            ownerOrders = orders;
+          } else {
+            emit(HomeError('No branches found for owner.'));
+            return;
+          }
         }
       } else if (role == 'manager') {
         final orders = await fetchManagerOrdersUseCase(

@@ -14,6 +14,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:bakeDelivary/generated/locale_keys.g.dart';
 import 'package:bakeDelivary/injection_container.dart';
 import 'package:bakeDelivary/features/home/presentation/manager/home_cubit.dart';
+import 'package:intl/intl.dart';
 
 import '../../../home/domain/entities/all_product_entity.dart';
 
@@ -53,6 +54,18 @@ class _MyOrdersProgressScreenState extends State<MyOrdersProgressScreen> {
     setState(() {}); // Trigger UI update
   }
 
+  /// Format date/time string to display both date and time in a consistent format
+  String formatDateTime(String dateTime) {
+    try {
+      final parsedDate = DateTime.parse(dateTime);
+      final formatter = DateFormat("dd/MM/yyyy h:mm a");
+      return formatter.format(parsedDate);
+    } catch (_) {
+      // If parsing fails, return the original string for further processing in the widget
+      return dateTime;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.watch<HomeCubit>();
@@ -82,6 +95,24 @@ class _MyOrdersProgressScreenState extends State<MyOrdersProgressScreen> {
             } else if (role == 'delivery') {
               orders = cubit.processingOrders;
             }
+            
+            // Sort orders from newest to oldest (descending order - most recent orders appear at the top)
+            orders = List.from(orders)..sort((a, b) {
+              try {
+                // Parse dates: prioritize createdAt, fallback to time field
+                final dateA = a.createdAt != null 
+                    ? DateTime.parse(a.createdAt!) 
+                    : (a.time != null ? DateTime.parse(a.time!) : DateTime(1970));
+                final dateB = b.createdAt != null 
+                    ? DateTime.parse(b.createdAt!) 
+                    : (b.time != null ? DateTime.parse(b.time!) : DateTime(1970));
+                // Return negative if dateB > dateA (newer first), positive if dateB < dateA (older first)
+                return dateB.compareTo(dateA);
+              } catch (_) {
+                // If date parsing fails, maintain original order
+                return 0;
+              }
+            });
 
             return Column(
               children: [
@@ -163,9 +194,23 @@ class _MyOrdersProgressScreenState extends State<MyOrdersProgressScreen> {
                       padding: EdgeInsets.all(16.w),
                       itemBuilder: (context, index) {
                         final order = orders[index];
+                        // Always format with date and time - prioritize createdAt, fallback to time
+                        String? formattedTime;
+                        if (order.createdAt != null) {
+                          formattedTime = formatDateTime(order.createdAt!);
+                        } else if (order.time != null) {
+                          // Try to parse order.time, if it fails, format it
+                          try {
+                            final parsedDate = DateTime.parse(order.time!);
+                            formattedTime = formatDateTime(order.time!);
+                          } catch (_) {
+                            // If order.time is just time (e.g., "2:30 PM"), use it as is
+                            formattedTime = order.time;
+                          }
+                        }
                         return MyOrderCardWidget(
                           text: '${LocaleKeys.order.tr()} ${order.id}',
-                          subText: order.time ?? '',
+                          subText: formattedTime,
                           onPressed: () {
                             Navigator.pushNamed(
                               context,

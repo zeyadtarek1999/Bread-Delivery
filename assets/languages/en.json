@@ -185,6 +185,17 @@
   "not_assigned_message": "This order has not yet been assigned to a delivery agent.",
   "delivery_in_progress_message": "The delivery agent is currently en route to the customer's location. Please monitor the tracking for real-time updates.",
   "order_delivered_message": "The order has been delivered successfully.",
-  "order_processing_message": "The order is being prepared and a delivery agent will be assigned shortly."
+  "order_processing_message": "The order is being prepared and a delivery agent will be assigned shortly.",
+  "cancel": "Cancel",
+  "continue_delivery": "Continue Delivery",
+  "locationPermissionTip": "Open settings and enable Location permission for best tracking.",
+  "not_assigned_yet": "Not assigned yet",
+  "order_assigned_to_another_delivery": "This order is assigned to another delivery agent. Only the assigned delivery agent can open the map.",
+  "retry": "Retry",
+  "loading": "Loading...",
+  "deliveryLocationNotFound": "Delivery Location Not Available",
+  "deliveryLocationNotFoundMessage": "We couldn't find the current location of the delivery agent. This may happen if:\n\n• The delivery agent hasn't started tracking yet\n• Location services are disabled\n• The delivery agent is offline\n\nPlease try again later or contact support if the issue persists.",
+  "deliveryTrackingUnavailable": "Tracking Unavailable",
+  "deliveryTrackingUnavailableMessage": "Unable to retrieve delivery tracking information at this time. The delivery agent may not have started their route yet or location services may be temporarily unavailable."
 
 }

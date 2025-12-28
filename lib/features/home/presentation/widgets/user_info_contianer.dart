@@ -57,15 +57,13 @@ class UserInfoContainer extends StatelessWidget {
                         children: [
                           Assets.icons.homeIcon2.svg(color: AppColors.mainColor),
                           SizedBox(width: 8.w),
-                          Expanded(
-                            child: Text(
-                              selectedBranchName,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                fontSize: 12.sp,
-                                fontWeight: FontWeight.w300,
-                                color: AppColors.white,
-                              ),
+                          Text(
+                            selectedBranchName,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w300,
+                              color: AppColors.white,
                             ),
                           ),
                           if (isOwner)

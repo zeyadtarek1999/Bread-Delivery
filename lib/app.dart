@@ -30,7 +30,7 @@ class MyApp extends StatelessWidget {
             supportedLocales: context.supportedLocales,
             locale: context.locale,
             debugShowCheckedModeBanner: false,
-            title: 'Bake Delivery',
+            title: 'Bread Delivery',
             initialRoute: AppRoutes.onBoardingScreen,
             routes: AppRoutes.routes,
             builder: (context, child) {

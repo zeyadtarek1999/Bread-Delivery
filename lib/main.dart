@@ -25,6 +25,7 @@ void main() async {
     EasyLocalization(
       supportedLocales: const [Locale('en'), Locale('ar')],
       path: 'assets/languages',
+      startLocale: const Locale('ar'),
       fallbackLocale: const Locale('ar'),
       child: MyAppWithProviders(),
     ),
